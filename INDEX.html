@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIBID 2026 - Math Cube</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        .rpg-board-bg {
+            background-color: #1a120b;
+            background-image: 
+                linear-gradient(rgba(212, 175, 55, 0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(212, 175, 55, 0.15) 1px, transparent 1px),
+                repeating-conic-gradient(#22170f 0% 25%, transparent 0% 50%);
+            background-size: 60px 60px, 60px 60px, 120px 120px;
+            background-position: 0 0, 0 0, 0 0;
+        }
+
+        .rpg-overlay {
+            position: fixed; inset: 0;
+            background: radial-gradient(circle at center, rgba(0,0,0,0) 10%, rgba(10, 5, 0, 0.95) 100%);
+            pointer-events: none; z-index: 0;
+        }
+        
+        .fade-in { animation: fadeIn 1s ease-in forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body class="rpg-board-bg text-white font-sans flex items-center justify-center h-screen w-screen m-0 overflow-hidden p-2 md:p-4">
+
+    <div class="rpg-overlay"></div>
+
+    <!-- CONTENTOR DO JOGO -->
+    <div id="game-wrapper" class="relative z-10 w-full h-full max-w-[1366px] max-h-[768px] flex flex-col md:flex-row bg-slate-900/80 backdrop-blur-md shadow-[0_0_50px_rgba(218,165,32,0.15)] md:rounded-2xl overflow-hidden border border-amber-700/40">
+
+        <!-- TELA INICIAL -->
+        <div id="start-screen" class="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md transition-opacity duration-500">
+            <div class="max-w-2xl w-full bg-slate-900/90 p-6 md:p-10 rounded-2xl shadow-2xl border border-amber-600/30 text-center mx-4 max-h-[90%] overflow-y-auto flex flex-col justify-center">
+                <h1 class="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500 mb-2 md:mb-4 tracking-wider" style="font-family: serif;">
+                    PIBID 2026
+                </h1>
+                <h2 class="text-xl md:text-2xl font-bold text-amber-100 mb-4 md:mb-6">Aventura Math Cube</h2>
+                
+                <div class="bg-black/50 p-4 md:p-6 rounded-lg mb-6 md:mb-8 text-left border border-amber-900/50 shadow-inner">
+                    <h3 class="text-base md:text-lg font-semibold text-amber-400 mb-2">Instruções da Jornada:</h3>
+                    <p class="text-sm md:text-base text-slate-300 leading-relaxed mb-2 md:mb-4">
+                        A jornada é dividida em 3 Níveis focados em Equações do 1º Grau!
+                        <br><br>
+                        • <strong>Nível 1:</strong> Cubo 2x2 (Equações Simples)<br>
+                        • <strong>Nível 2:</strong> Cubo 3x3 (Incógnitas dos dois lados)<br>
+                        • <strong>Desafio Final:</strong> Cubo 5x5 (Frações)<br><br>
+                        • A cada acerto, o cubo desfaz um movimento. Se errares, o cubo embaralha-se mais!
+                    </p>
+                </div>
+
+                <button id="btn-start" class="w-full sm:w-auto self-center bg-gradient-to-r from-amber-700 to-red-800 hover:from-amber-600 hover:to-red-700 text-white font-bold py-3 px-8 md:py-4 md:px-12 rounded-full text-lg md:text-xl transition-all transform hover:scale-105 shadow-[0_0_20px_rgba(214,158,46,0.3)] border border-amber-500/50">
+                    Iniciar Missão
+                </button>
+            </div>
+        </div>
+
+        <!-- TELA FINAL (VITÓRIA) -->
+        <div id="victory-screen" class="absolute inset-0 z-40 hidden flex-col items-center justify-start pt-10 bg-slate-950/80 backdrop-blur-sm transition-opacity duration-500 pointer-events-none">
+            <h1 class="text-5xl md:text-7xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-amber-500 mb-4 tracking-widest fade-in" style="font-family: serif; text-shadow: 0 0 30px rgba(218,165,32,0.8);">
+                PARABÉNS!
+            </h1>
+            <h2 class="text-2xl md:text-3xl font-bold text-amber-100 fade-in" style="animation-delay: 0.5s;">
+                Você dominou todos os Artefatos!
+            </h2>
+        </div>
+
+        <!-- Lado Esquerdo: HUD e Perguntas -->
+        <div id="ui-panel" class="w-full md:w-1/2 h-1/2 md:h-full p-4 md:p-8 flex flex-col justify-center items-center z-10 border-b-4 md:border-b-0 md:border-r-4 border-amber-900/50 relative transition-all duration-500">
+            <div class="max-w-md w-full text-center">
+                
+                <!-- Indicador de Fase -->
+                <div class="mb-4 inline-block bg-amber-900/80 px-6 py-2 rounded-full border border-amber-500/50 shadow-[0_0_15px_rgba(218,165,32,0.4)]">
+                    <h3 id="stage-title" class="text-xl md:text-2xl font-bold text-amber-400" style="font-family: serif;">
+                        Nível 1: Cubo 2x2
+                    </h3>
+                </div>
+                
+                <div class="bg-black/40 p-4 md:p-6 rounded-2xl shadow-xl border border-amber-800/40 mb-4 mt-2 backdrop-blur-sm relative overflow-hidden" id="question-box">
+                    <p id="question-text" class="text-2xl md:text-3xl lg:text-4xl font-bold mb-6 text-amber-50 min-h-[60px] md:min-h-[80px] flex items-center justify-center">
+                        ...
+                    </p>
+                    
+                    <form id="answer-form" class="flex flex-col gap-3">
+                        <input 
+                            type="number" id="answer-input" step="any"
+                            class="w-full p-3 md:p-4 text-black text-2xl md:text-3xl font-bold rounded-xl text-center focus:outline-none focus:ring-4 focus:ring-amber-500 transition-shadow bg-amber-50/90 border-2 border-amber-700/50" 
+                            placeholder="Sua resposta" required autocomplete="off"
+                        >
+                        <button 
+                            type="submit" id="submit-btn" 
+                            class="w-full bg-gradient-to-r from-amber-700 to-orange-700 hover:from-amber-600 hover:to-orange-600 text-white font-bold py-3 md:py-4 px-6 rounded-xl text-lg md:text-xl transition-colors shadow-[0_4px_15px_rgba(214,158,46,0.3)] mt-2 border border-amber-500/30"
+                        >
+                            Confirmar Ação
+                        </button>
+                    </form>
+                </div>
+                
+                <div id="feedback-container" class="h-10 md:h-14 flex items-center justify-center rounded-xl transition-all duration-300 opacity-0 transform scale-95">
+                    <p id="feedback-text" class="text-lg md:text-xl font-bold"></p>
+                </div>
+
+                <div class="mt-4 flex justify-between items-center text-amber-100 font-medium bg-black/40 p-3 md:p-4 rounded-xl border border-amber-900/60 shadow-inner">
+                    <p class="text-sm md:text-base">Total Acertos: <span id="score-text" class="text-amber-400 text-xl md:text-2xl font-bold">0</span></p>
+                    <div class="text-right">
+                        <p class="text-xs md:text-sm text-slate-400">Passos restantes</p>
+                        <p id="progress-text" class="text-orange-400 text-2xl md:text-3xl font-bold">4</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lado Direito: Cubo Mágico 3D -->
+        <div class="w-full md:w-1/2 h-1/2 md:h-full relative flex items-center justify-center bg-black/40 shadow-inner" id="cube-container">
+            <div class="absolute top-4 right-4 md:top-6 md:right-6 bg-black/70 px-3 py-1 md:px-4 md:py-2 rounded-lg border border-amber-600/30 text-amber-400 font-mono text-xs md:text-sm pointer-events-none" id="cube-status">
+                Aguardando Início...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ÁUDIO E EFEITOS SONOROS
+        // ==========================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTurnSound() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'square'; osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playErrorSound() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc1 = audioCtx.createOscillator(); const osc2 = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc1.connect(gain); osc2.connect(gain); gain.connect(audioCtx.destination);
+            osc1.type = 'sawtooth'; osc2.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(100, audioCtx.currentTime); osc2.frequency.setValueAtTime(120, audioCtx.currentTime);
+            osc1.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.4); osc2.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.4);
+            gain.gain.setValueAtTime(0.4, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+            osc1.start(); osc2.start(); osc1.stop(audioCtx.currentTime + 0.4); osc2.stop(audioCtx.currentTime + 0.4);
+        }
+
+        function playVictorySound() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.5);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1);
+            osc.start(); osc.stop(audioCtx.currentTime + 1);
+        }
+
+        // ==========================================
+        // BANCO DE PERGUNTAS (EQUAÇÕES DO 1º GRAU)
+        // ==========================================
+        const qLevel1 = [
+            { q: "2x = 18. Qual o valor de x?", a: 9 },
+            { q: "x + 3 = 5. Qual o valor de x?", a: 2 },
+            { q: "3x = 15. Qual o valor de x?", a: 5 },
+            { q: "x - 4 = 10. Qual o valor de x?", a: 14 },
+            { q: "5x = 20. Qual o valor de x?", a: 4 },
+            { q: "x + 7 = 12. Qual o valor de x?", a: 5 },
+            { q: "4x = 24. Qual o valor de x?", a: 6 },
+            { q: "x - 8 = 1. Qual o valor de x?", a: 9 },
+            { q: "6x = 36. Qual o valor de x?", a: 6 },
+            { q: "x + 9 = 20. Qual o valor de x?", a: 11 },
+            { q: "8x = 32. Qual o valor de x?", a: 4 },
+            { q: "x - 5 = 15. Qual o valor de x?", a: 20 },
+            { q: "x + 10 = 25. Qual o valor de x?", a: 15 },
+            { q: "9x = 45. Qual o valor de x?", a: 5 },
+            { q: "x - 2 = 8. Qual o valor de x?", a: 10 },
+            { q: "7x = 42. Qual o valor de x?", a: 6 },
+            { q: "x + 4 = 18. Qual o valor de x?", a: 14 },
+            { q: "10x = 100. Qual o valor de x?", a: 10 },
+            { q: "x - 7 = 3. Qual o valor de x?", a: 10 },
+            { q: "2x = 26. Qual o valor de x?", a: 13 }
+        ];
+
+        const qLevel2 = [
+            { q: "3x + 2 = x + 10. Qual o valor de x?", a: 4 },
+            { q: "5x - 3 = 2x + 12. Qual o valor de x?", a: 5 },
+            { q: "4x + 1 = 2x + 7. Qual o valor de x?", a: 3 },
+            { q: "6x - 4 = 3x + 8. Qual o valor de x?", a: 4 },
+            { q: "2x + 5 = x + 9. Qual o valor de x?", a: 4 },
+            { q: "7x - 2 = 4x + 13. Qual o valor de x?", a: 5 },
+            { q: "8x + 3 = 5x + 24. Qual o valor de x?", a: 7 },
+            { q: "4x - 5 = x + 10. Qual o valor de x?", a: 5 },
+            { q: "3x + 7 = 2x + 12. Qual o valor de x?", a: 5 },
+            { q: "5x + 2 = 3x + 14. Qual o valor de x?", a: 6 },
+            { q: "4x + 5 = 2x + 15. Qual o valor de x?", a: 5 },
+            { q: "6x - 2 = 4x + 10. Qual o valor de x?", a: 6 },
+            { q: "5x + 1 = x + 17. Qual o valor de x?", a: 4 },
+            { q: "7x - 5 = 2x + 20. Qual o valor de x?", a: 5 },
+            { q: "3x + 8 = x + 14. Qual o valor de x?", a: 3 },
+            { q: "8x - 4 = 5x + 8. Qual o valor de x?", a: 4 },
+            { q: "9x + 2 = 6x + 17. Qual o valor de x?", a: 5 },
+            { q: "5x - 6 = 2x + 9. Qual o valor de x?", a: 5 },
+            { q: "4x + 3 = 3x + 10. Qual o valor de x?", a: 7 },
+            { q: "10x - 5 = 6x + 15. Qual o valor de x?", a: 5 }
+        ];
+
+        const qLevel3 = [
+            { q: "x/2 + x/3 = 5. Qual o valor de x?", a: 6 },
+            { q: "x/2 + 3 = 7. Qual o valor de x?", a: 8 },
+            { q: "x/3 - 2 = 2. Qual o valor de x?", a: 12 },
+            { q: "(2x + 4)/2 = 5. Qual o valor de x?", a: 3 },
+            { q: "(x - 1)/4 = 2. Qual o valor de x?", a: 9 }
+        ];
+
+        // ==========================================
+        // SISTEMA DE FASES
+        // ==========================================
+        const stages = [
+            { size: 2, moves: 15, name: "Nível 1: Cubo 2x2", bank: qLevel1 },
+            { size: 3, moves: 18, name: "Nível 2: Cubo 3x3", bank: qLevel2 },
+            { size: 5, moves: 1, name: "Desafio Final: O Megacubo 5x5", bank: qLevel3 }
+        ];
+
+        let currentStageIndex = 0;
+        let currentQuestion = null;
+        let availableQuestions = []; // Nova variável para controlar perguntas não repetidas
+        let totalScore = 0;
+        let gameState = 'stopped'; // stopped, playing, transition, finished
+        let isAnimatingCube = false;
+        let scrambleMoves = [];
+
+        // TrêsJS Variáveis Globais
+        let currentCubeData = null; // { group, myCubies }
+        let victoryGroup = null;
+
+        const ui = {
+            startScreen: document.getElementById('start-screen'),
+            victoryScreen: document.getElementById('victory-screen'),
+            uiPanel: document.getElementById('ui-panel'),
+            btnStart: document.getElementById('btn-start'),
+            stageTitle: document.getElementById('stage-title'),
+            questionText: document.getElementById('question-text'),
+            answerInput: document.getElementById('answer-input'),
+            answerForm: document.getElementById('answer-form'),
+            feedbackContainer: document.getElementById('feedback-container'),
+            feedbackText: document.getElementById('feedback-text'),
+            scoreText: document.getElementById('score-text'),
+            progressText: document.getElementById('progress-text'),
+            cubeStatus: document.getElementById('cube-status'),
+            questionBox: document.getElementById('question-box')
+        };
+
+        ui.btnStart.addEventListener('click', () => {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            ui.startScreen.style.opacity = '0';
+            setTimeout(() => { ui.startScreen.style.display = 'none'; }, 500);
+            startStage(0);
+        });
+
+        function startStage(index) {
+            currentStageIndex = index;
+            const stage = stages[index];
+            
+            ui.stageTitle.textContent = stage.name;
+            ui.answerInput.value = '';
+
+            // Prepara as perguntas para a fase atual (sem repetir)
+            availableQuestions = [...stage.bank];
+            availableQuestions.sort(() => Math.random() - 0.5); // Baralha a lista
+            
+            // Limpa cubo anterior da cena se existir
+            if (currentCubeData && currentCubeData.group) {
+                scene.remove(currentCubeData.group);
+            }
+
+            // Cria e embaralha novo cubo
+            currentCubeData = createCubeGroup(stage.size);
+            scene.add(currentCubeData.group);
+            
+            generateScramble(stage.moves, stage.size);
+            applyInstantScramble();
+            
+            gameState = 'playing';
+            loadRandomQuestion();
+            updateHUD();
+            
+            // Ajusta câmera sutilmente dependendo do tamanho do cubo
+            const camZ = 7 + (stage.size * 0.8);
+            camera.position.set(camZ*0.7, camZ*0.7, camZ);
+            camera.lookAt(0,0,0);
+        }
+
+        function loadRandomQuestion() {
+            // Se as perguntas esgotarem (devido a muitos erros), recarregamos a lista
+            if (availableQuestions.length === 0) {
+                const bank = stages[currentStageIndex].bank;
+                availableQuestions = [...bank];
+                availableQuestions.sort(() => Math.random() - 0.5);
+            }
+            
+            // Retira a última pergunta da lista baralhada (garante que não repete até a lista acabar)
+            currentQuestion = availableQuestions.pop();
+            
+            ui.questionText.textContent = currentQuestion.q;
+            ui.answerInput.focus();
+        }
+
+        function updateHUD() {
+            ui.scoreText.textContent = totalScore;
+            const movesLeft = scrambleMoves.length;
+            ui.progressText.textContent = movesLeft;
+
+            if (movesLeft === 0) {
+                ui.cubeStatus.textContent = "RESOLVIDO!";
+                ui.cubeStatus.classList.replace('text-amber-400', 'text-yellow-400');
+            } else {
+                ui.cubeStatus.textContent = `Embaralhado (${movesLeft} passos)`;
+                ui.cubeStatus.classList.replace('text-yellow-400', 'text-amber-400');
+            }
+        }
+
+        function showFeedback(type) {
+            ui.feedbackContainer.classList.remove('opacity-0', 'scale-95', 'bg-emerald-500', 'bg-red-500', 'bg-yellow-500');
+            if (type === 'correct') {
+                ui.feedbackContainer.classList.add('bg-emerald-500', 'text-white', 'scale-100');
+                ui.feedbackText.textContent = "Acerto! -1 Movimento.";
+            } else if (type === 'wrong') {
+                ui.feedbackContainer.classList.add('bg-red-500', 'text-white', 'scale-100');
+                ui.feedbackText.textContent = "Erro! +1 Movimento!";
+            } else if (type === 'stage_clear') {
+                ui.feedbackContainer.classList.add('bg-yellow-500', 'text-black', 'scale-100');
+                ui.feedbackText.textContent = "FASE CONCLUÍDA! Preparando próxima...";
+            }
+            setTimeout(() => { ui.feedbackContainer.classList.add('opacity-0', 'scale-95'); }, 2000);
+        }
+
+        ui.answerForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (isAnimatingCube || gameState !== 'playing') return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const userAnswer = parseFloat(ui.answerInput.value);
+
+            if (userAnswer === currentQuestion.a) {
+                totalScore++;
+                
+                if (scrambleMoves.length > 0) {
+                    const moveToUndo = scrambleMoves.pop();
+                    rotateLayer(moveToUndo.axis, moveToUndo.index, -moveToUndo.direction, 'turn', () => {
+                        updateHUD();
+                        if (scrambleMoves.length === 0) {
+                            handleStageComplete();
+                        } else {
+                            showFeedback('correct');
+                            loadRandomQuestion();
+                            ui.answerInput.value = '';
+                        }
+                    });
+                }
+            } else {
+                showFeedback('wrong');
+                ui.answerInput.value = '';
+                
+                // Penalidade (Gera movimento baseado no tamanho do cubo atual)
+                const size = stages[currentStageIndex].size;
+                const axes = ['x', 'y', 'z'];
+                const indices = [];
+                for(let i=0; i<size; i++) indices.push(-(size - 1) / 2 + i);
+                const dirs = [1, -1];
+                
+                let pAxis;
+                const lastMoveAxis = scrambleMoves.length > 0 ? scrambleMoves[scrambleMoves.length - 1].axis : null;
+                
+                // Garante que a penalidade gira um eixo diferente para não cancelar o movimento anterior visualmente
+                do {
+                    pAxis = axes[Math.floor(Math.random() * axes.length)];
+                } while (pAxis === lastMoveAxis);
+
+                const penaltyMove = {
+                    axis: pAxis,
+                    index: indices[Math.floor(Math.random() * indices.length)],
+                    direction: dirs[Math.floor(Math.random() * dirs.length)]
+                };
+                
+                scrambleMoves.push(penaltyMove);
+                rotateLayer(penaltyMove.axis, penaltyMove.index, penaltyMove.direction, 'error', () => {
+                    updateHUD();
+                    loadRandomQuestion(); 
+                });
+            }
+        });
+
+        function handleStageComplete() {
+            gameState = 'transition';
+            playVictorySound();
+            ui.questionBox.classList.add('opacity-50', 'pointer-events-none');
+            ui.answerInput.value = '';
+            
+            if (currentStageIndex < stages.length - 1) {
+                showFeedback('stage_clear');
+                ui.questionText.textContent = "Artefato Resolvido!";
+                document.getElementById('submit-btn').textContent = "Próxima Fase...";
+                
+                setTimeout(() => {
+                    document.getElementById('submit-btn').textContent = "Confirmar Ação";
+                    ui.questionBox.classList.remove('opacity-50', 'pointer-events-none');
+                    startStage(currentStageIndex + 1);
+                }, 2000);
+            } else {
+                // JOGO ZERADO - TELA FINAL
+                gameState = 'finished';
+                showFinalVictoryScene();
+            }
+        }
+
+        // ==========================================
+        // LÓGICA DO CUBO (THREE.JS GENÉRICO NxN)
+        // ==========================================
+        const container = document.getElementById('cube-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        const faceColors = [0xc41e3a, 0xff5800, 0xffffff, 0xffd500, 0x009e60, 0x0051ba];
+        const innerColor = 0x111111;
+
+        function createCubeGroup(size) {
+            const group = new THREE.Group();
+            const myCubies = [];
+            const cubieSize = 0.95;
+            const offset = 1;
+            const geometry = new THREE.BoxGeometry(cubieSize, cubieSize, cubieSize);
+            const start = -(size - 1) / 2;
+
+            for (let i = 0; i < size; i++) {
+                for (let j = 0; j < size; j++) {
+                    for (let k = 0; k < size; k++) {
+                        let x = start + i; let y = start + j; let z = start + k;
+                        
+                        const materials = [];
+                        for(let f = 0; f < 6; f++) {
+                            let color = innerColor;
+                            if(f === 0 && x === (size-1)/2) color = faceColors[0];
+                            if(f === 1 && x === -(size-1)/2) color = faceColors[1];
+                            if(f === 2 && y === (size-1)/2) color = faceColors[2];
+                            if(f === 3 && y === -(size-1)/2) color = faceColors[3];
+                            if(f === 4 && z === (size-1)/2) color = faceColors[4];
+                            if(f === 5 && z === -(size-1)/2) color = faceColors[5];
+                            materials.push(new THREE.MeshStandardMaterial({ color: color, roughness: 0.2, metalness: 0.1 }));
+                        }
+
+                        const cubie = new THREE.Mesh(geometry, materials);
+                        cubie.position.set(x * offset, y * offset, z * offset);
+                        
+                        const edges = new THREE.EdgesGeometry(geometry);
+                        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 3 }));
+                        cubie.add(line);
+
+                        group.add(cubie);
+                        myCubies.push(cubie);
+                    }
+                }
+            }
+            return { group, myCubies };
+        }
+
+        function generateScramble(count, size) {
+            scrambleMoves = [];
+            const axes = ['x', 'y', 'z'];
+            const indices = [];
+            for(let i=0; i<size; i++) indices.push(-(size - 1) / 2 + i);
+            const dirs = [1, -1];
+            
+            let lastAxis = null;
+            
+            while(scrambleMoves.length < count) {
+                const axis = axes[Math.floor(Math.random() * axes.length)];
+                
+                // Impede movimentos seguidos no mesmo eixo (evita que o cubo pareça resolvido antes da hora)
+                if(axis === lastAxis) continue;
+                
+                const index = indices[Math.floor(Math.random() * indices.length)];
+                const direction = dirs[Math.floor(Math.random() * dirs.length)];
+                
+                scrambleMoves.push({
+                    axis: axis,
+                    index: index,
+                    direction: direction
+                });
+                
+                lastAxis = axis;
+            }
+        }
+
+        function applyInstantScramble() {
+            scrambleMoves.forEach(move => {
+                const activeCubies = currentCubeData.myCubies.filter(c => Math.abs(c.position[move.axis] - move.index) < 0.1);
+                const pivot = new THREE.Object3D();
+                currentCubeData.group.add(pivot);
+                
+                activeCubies.forEach(c => pivot.attach(c));
+                pivot.rotation[move.axis] = (Math.PI / 2) * move.direction;
+                pivot.updateMatrixWorld();
+                
+                activeCubies.forEach(c => {
+                    currentCubeData.group.attach(c);
+                    c.position.x = Math.round(c.position.x * 10) / 10;
+                    c.position.y = Math.round(c.position.y * 10) / 10;
+                    c.position.z = Math.round(c.position.z * 10) / 10;
+                });
+                currentCubeData.group.remove(pivot);
+            });
+        }
+
+        function rotateLayer(axis, index, direction, soundType, onComplete) {
+            isAnimatingCube = true;
+            const activeCubies = currentCubeData.myCubies.filter(c => Math.abs(c.position[axis] - index) < 0.1);
+            const pivot = new THREE.Object3D();
+            currentCubeData.group.add(pivot);
+            activeCubies.forEach(c => pivot.attach(c));
+
+            const targetAngle = (Math.PI / 2) * direction; 
+            const duration = 400; 
+            const startTime = performance.now();
+
+            if(soundType === 'error') playErrorSound();
+            else playTurnSound();
+
+            function animateRotation(time) {
+                const elapsed = time - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeProgress = 1 - Math.pow(1 - progress, 3); 
+                
+                pivot.rotation[axis] = targetAngle * easeProgress;
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateRotation);
+                } else {
+                    pivot.rotation[axis] = targetAngle; 
+                    pivot.updateMatrixWorld();
+                    activeCubies.forEach(c => {
+                        currentCubeData.group.attach(c);
+                        c.position.x = Math.round(c.position.x * 10) / 10;
+                        c.position.y = Math.round(c.position.y * 10) / 10;
+                        c.position.z = Math.round(c.position.z * 10) / 10;
+                    });
+                    currentCubeData.group.remove(pivot);
+                    isAnimatingCube = false;
+                    if (onComplete) onComplete();
+                }
+            }
+            requestAnimationFrame(animateRotation);
+        }
+
+        // ==========================================
+        // CENA FINAL DE VITÓRIA (TODOS OS CUBOS)
+        // ==========================================
+        function showFinalVictoryScene() {
+            // UI
+            ui.uiPanel.style.display = 'none';
+            container.classList.remove('md:w-1/2');
+            container.classList.add('w-full');
+            ui.cubeStatus.style.display = 'none';
+            ui.victoryScreen.classList.remove('hidden');
+            ui.victoryScreen.classList.add('flex');
+
+            // Limpa cena atual
+            if(currentCubeData) scene.remove(currentCubeData.group);
+            
+            // Grupo Mestre para todos
+            victoryGroup = new THREE.Group();
+            
+            // Cria os 3 cubos usados na jornada
+            const cube2 = createCubeGroup(2).group;
+            const cube3 = createCubeGroup(3).group;
+            const cube5 = createCubeGroup(5).group;
+
+            // Posiciona eles em forma de triângulo épico
+            cube5.position.set(0, 3, 0); // O mestre no topo
+            cube2.position.set(-5, -3, 0);
+            cube3.position.set(5, -3, 0);
+
+            // Dá uma inclinação inicial bonita
+            [cube2, cube3, cube5].forEach(c => {
+                c.rotation.x = Math.PI / 6;
+                c.rotation.y = -Math.PI / 4;
+                victoryGroup.add(c);
+            });
+
+            scene.add(victoryGroup);
+            
+            // Afasta a câmera para ver todos
+            camera.position.set(0, 0, 16);
+            camera.lookAt(0,0,0);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (gameState !== 'finished' && currentCubeData) {
+                currentCubeData.group.rotation.x += 0.003;
+                currentCubeData.group.rotation.y += 0.004;
+            } else if (gameState === 'finished' && victoryGroup) {
+                // Animação de todos rodando majestosamente
+                victoryGroup.children.forEach((c, i) => {
+                    c.rotation.x += 0.01;
+                    c.rotation.y += 0.015;
+                });
+                victoryGroup.rotation.y += 0.002; // Roda o conjunto todo devagar
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        window.onload = () => { animate(); };
+
+    </script>
+</body>
+</html>
